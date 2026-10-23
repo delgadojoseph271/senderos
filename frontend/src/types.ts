@@ -14,32 +14,35 @@ export interface Category {
   name: string;
   slug: string;
   description?: string;
-  icon?: string;
 }
 
 export interface Guide {
   id: number;
   name: string;
   phone: string;
-  whatsapp_url?: string;
+  whatsapp?: string;
   bio: string;
-  languages: string[];
-  rating?: number;
-  photo_url?: string;
-  is_certified?: boolean;
+  photo?: string;
+  // Enriched UI metadata
+  specialty?: string;
+  zone_Focus?: string;
+  languages?: string[];
+  experience_years?: number;
+  certification?: string;
 }
 
 export interface RouteImage {
   id: number;
-  image_url: string;
+  url?: string;
+  image_url?: string;
   caption?: string;
-  order: number;
+  sort_order?: number;
 }
 
 export interface RouteItem {
   id: number;
-  zone_id: number;
-  category_id: number;
+  zone_id?: number;
+  category_id?: number;
   name: string;
   slug: string;
   description: string;
@@ -59,11 +62,12 @@ export interface RouteItem {
 }
 
 export interface ZoneWeather {
-  zone_slug: string;
-  zone_name: string;
-  temperature_c: number;
-  condition: string;
-  humidity: number;
-  wind_kmh: number;
-  forecast: string;
+  zone: string;
+  zone_slug?: string;
+  temp_c: number;
+  rain_mm: number;
+  risk_level: 'bajo' | 'medio' | 'alto';
+  condition_label?: string;
+  altitude_ref?: string;
+  fetched_at?: string;
 }

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import L from 'leaflet';
 import type { RouteItem, Zone } from '../types';
-import { MapPin, Navigation, ExternalLink, Mountain, ChevronRight } from 'lucide-react';
+import { MapPin, Navigation, ExternalLink, Layers, Compass, ArrowUpRight, TrendingUp, Clock } from 'lucide-react';
 
 interface InteractiveMapProps {
   routes: RouteItem[];
@@ -14,172 +15,330 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onSelectRoute,
 }) => {
   const [selectedZone, setSelectedZone] = useState<string>('all');
-  const [activeRoute, setActiveRoute] = useState<RouteItem | null>(routes[0] || null);
+  const [mapStyle, setMapStyle] = useState<'voyager' | 'topo'>('voyager');
+  const [activeRouteId, setActiveRouteId] = useState<number>(routes[0]?.id || 1);
 
-  const filteredRoutes = selectedZone === 'all'
-    ? routes
-    : routes.filter((r) => r.zone?.slug === selectedZone);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+
+  const filteredRoutes = useMemo(() => {
+    if (selectedZone === 'all') return routes;
+    return routes.filter((r) => r.zone?.slug === selectedZone);
+  }, [routes, selectedZone]);
+
+  const activeRoute = useMemo(() => {
+    return (
+      filteredRoutes.find((r) => r.id === activeRouteId) ||
+      filteredRoutes[0] ||
+      routes[0] ||
+      null
+    );
+  }, [filteredRoutes, activeRouteId, routes]);
+
+  // Initialize Leaflet Map
+  useEffect(() => {
+    if (!mapContainerRef.current || mapInstanceRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [8.58, -82.38],
+      zoom: 10,
+      zoomControl: false,
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    const tileUrl =
+      mapStyle === 'topo'
+        ? 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
+        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+
+    const tileLayer = L.tileLayer(tileUrl, {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 17,
+    }).addTo(map);
+
+    const markersGroup = L.layerGroup().addTo(map);
+
+    mapInstanceRef.current = map;
+    tileLayerRef.current = tileLayer;
+    markersLayerRef.current = markersGroup;
+
+    return () => {
+      map.remove();
+      mapInstanceRef.current = null;
+    };
+  }, []);
+
+  // Switch tile style (Carto Voyager vs OpenTopoMap)
+  useEffect(() => {
+    if (!mapInstanceRef.current || !tileLayerRef.current) return;
+    const url =
+      mapStyle === 'topo'
+        ? 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
+        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    tileLayerRef.current.setUrl(url);
+  }, [mapStyle]);
+
+  // Render Markers & Fly to active / filtered bounds
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const markersGroup = markersLayerRef.current;
+    if (!map || !markersGroup) return;
+
+    markersGroup.clearLayers();
+
+    filteredRoutes.forEach((route) => {
+      const isSelected = activeRoute?.id === route.id;
+
+      const badgeColor =
+        route.difficulty === 'difícil' || route.difficulty === 'experto'
+          ? '#C84B31'
+          : route.difficulty === 'moderado'
+          ? '#B76E14'
+          : '#1F5C42';
+
+      const iconHtml = `
+        <div style="
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transform: translate(-50%, -50%) ${isSelected ? 'scale(1.18)' : 'scale(1)'};
+          transition: transform 0.25s ease;
+        ">
+          ${
+            isSelected
+              ? `<span style="position:absolute; width:42px; height:42px; border-radius:9999px; background:${badgeColor}; opacity:0.28; animation: ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>`
+              : ''
+          }
+          <div style="
+            background: ${isSelected ? '#122B21' : badgeColor};
+            color: #FFFFFF;
+            border: 2.5px solid #F6F4EF;
+            border-radius: 9999px;
+            padding: 4px 9px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(18,43,33,0.32);
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+          ">
+            <span style="width:6px; height:6px; border-radius:9999px; background:${
+              isSelected ? '#D96B43' : '#F6F4EF'
+            };"></span>
+            <span>${route.distance_km}km</span>
+          </div>
+        </div>
+      `;
+
+      const customIcon = L.divIcon({
+        html: iconHtml,
+        className: 'custom-chiriqui-marker',
+        iconSize: [0, 0],
+      });
+
+      const marker = L.marker([route.start_lat, route.start_lng], {
+        icon: customIcon,
+      });
+
+      marker.on('click', () => {
+        setActiveRouteId(route.id);
+        map.flyTo([route.start_lat, route.start_lng], Math.max(map.getZoom(), 12), {
+          duration: 0.9,
+        });
+      });
+
+      marker.addTo(markersGroup);
+    });
+  }, [filteredRoutes, activeRoute]);
+
+  const handleSelectRouteFromList = (route: RouteItem) => {
+    setActiveRouteId(route.id);
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([route.start_lat, route.start_lng], 12, {
+        duration: 1.0,
+      });
+    }
+  };
+
+  const handleZoneChange = (slug: string) => {
+    setSelectedZone(slug);
+    if (!mapInstanceRef.current) return;
+
+    if (slug === 'all') {
+      mapInstanceRef.current.flyTo([8.58, -82.38], 10, { duration: 1.0 });
+      return;
+    }
+
+    const matching = routes.filter((r) => r.zone?.slug === slug);
+    if (matching.length > 0) {
+      setActiveRouteId(matching[0].id);
+      mapInstanceRef.current.flyTo([matching[0].start_lat, matching[0].start_lng], 12, {
+        duration: 1.0,
+      });
+    } else {
+      const zoneObj = zones.find((z) => z.slug === slug);
+      if (zoneObj?.lat && zoneObj?.lng) {
+        mapInstanceRef.current.flyTo([zoneObj.lat, zoneObj.lng], 12, { duration: 1.0 });
+      }
+    }
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      
-      {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 text-left">
+      {/* Section Header & Zone Filter Pills */}
+      <div className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <MapPin className="w-6 h-6 text-emerald-600" />
-            Mapa Geográfico de Chiriquí y Coordenadas GPS
+          <span className="font-mono-tech text-xs uppercase tracking-widest text-[#C84B31] font-semibold">
+            CARTOGRAFÍA INTERACTIVA · WGS84
+          </span>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#122B21] mt-0.5">
+            Ubicación de Cabeceras de Sendero (Trailheads)
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Fase 1: Ubicación exacta del punto de inicio para cada sendero, sin requerir navegación GPS activa.
+          <p className="text-xs sm:text-sm text-[#545E57] mt-1">
+            Selecciona cualquier pin sobre el mapa de Chiriquí para inspeccionar coordenadas de inicio, altitud y enlace de navegación hacia el punto de partida.
           </p>
         </div>
 
-        {/* Zone Filter */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Map Layer Toggle */}
+        <div className="flex items-center gap-2 self-start lg:self-auto bg-[#EAE6DC] p-1 rounded-xl border border-[#DCD6C8]">
           <button
-            onClick={() => setSelectedZone('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-              selectedZone === 'all'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            type="button"
+            onClick={() => setMapStyle('voyager')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              mapStyle === 'voyager'
+                ? 'bg-[#122B21] text-white shadow-2xs'
+                : 'text-[#4A554E] hover:text-[#122B21]'
             }`}
           >
-            Todas las Zonas
+            <Compass className="w-3.5 h-3.5" />
+            <span>Cartográfico</span>
           </button>
-          {zones.map((z) => (
-            <button
-              key={z.id}
-              onClick={() => setSelectedZone(z.slug)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                selectedZone === z.slug
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {z.name}
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={() => setMapStyle('topo')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              mapStyle === 'topo'
+                ? 'bg-[#122B21] text-white shadow-2xs'
+                : 'text-[#4A554E] hover:text-[#122B21]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Curvas de Nivel (Topo)</span>
+          </button>
         </div>
       </div>
 
-      {/* Grid: Map visualization + Route Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Interactive Visual Map Area (Col 1 & 2) */}
-        <div className="lg:col-span-2 bg-gradient-to-br from-emerald-950 via-slate-900 to-teal-950 rounded-3xl p-6 shadow-xl border border-slate-800 text-white relative min-h-[460px] flex flex-col justify-between overflow-hidden">
-          
-          {/* Subtle Topographic Background Effect */}
-          <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
+      {/* Zone Quick Selector */}
+      <div className="mb-5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button
+          type="button"
+          onClick={() => handleZoneChange('all')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
+            selectedZone === 'all'
+              ? 'bg-[#122B21] text-white shadow-xs'
+              : 'bg-white border border-[#E2DDD2] text-[#3B443E] hover:border-[#122B21]/40'
+          }`}
+        >
+          Toda la Provincia ({routes.length})
+        </button>
+        {zones
+          .filter((z) => routes.some((r) => r.zone?.slug === z.slug))
+          .map((z) => {
+            const count = routes.filter((r) => r.zone?.slug === z.slug).length;
+            return (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => handleZoneChange(z.slug)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
+                  selectedZone === z.slug
+                    ? 'bg-[#122B21] text-white shadow-xs'
+                    : 'bg-white border border-[#E2DDD2] text-[#3B443E] hover:border-[#122B21]/40'
+                }`}
+              >
+                {z.name} ({count})
+              </button>
+            );
+          })}
+      </div>
 
-          {/* Map Top Bar */}
-          <div className="relative z-10 flex items-center justify-between">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold text-emerald-300">
-              <Mountain className="w-3.5 h-3.5" />
-              <span>Provincia de Chiriquí (8.0° - 8.9° N, 82.1° - 82.9° W)</span>
-            </div>
+      {/* Main Split Grid: Real Leaflet Map + Interactive Trailhead List */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Map Column (8 cols on lg) */}
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#DDD7C9] overflow-hidden shadow-md relative">
+          <div
+            ref={mapContainerRef}
+            className="w-full h-[380px] sm:h-[480px] lg:h-[580px] z-10"
+          />
 
-            <span className="text-xs text-emerald-200/80 font-medium hidden sm:inline">
-              {filteredRoutes.length} senderos mapeados
-            </span>
-          </div>
-
-          {/* Simulated Geographical Interactive Area */}
-          <div className="relative z-10 my-8 h-72 sm:h-80 w-full rounded-2xl border border-emerald-500/20 bg-emerald-950/40 backdrop-blur-sm p-4 flex flex-col justify-between">
-            
-            {/* Mountain Crest Boquete / Volcan Baru Peak */}
-            <div className="absolute top-6 left-1/3 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
-              <span>⛰️ Cumbre Volcán Barú (3,474 m)</span>
-            </div>
-
-            {/* Pins for filtered routes positioned dynamically */}
-            <div className="relative w-full h-full">
-              {filteredRoutes.map((r) => {
-                // Map coordinates approximately inside the bounding container
-                // Lat: ~8.2 to 8.85 (higher lat = higher up = lower top %)
-                // Lng: ~ -82.8 to -82.2 (higher lng = further east = higher left %)
-                const topPct = Math.max(15, Math.min(85, (8.9 - r.start_lat) / 0.7 * 100));
-                const leftPct = Math.max(10, Math.min(85, (r.start_lng - (-82.8)) / 0.7 * 100));
-                const isSelected = activeRoute?.id === r.id;
-
-                return (
-                  <div
-                    key={r.id}
-                    onClick={() => setActiveRoute(r)}
-                    style={{ top: `${topPct}%`, left: `${leftPct}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-all duration-300 z-20 group ${
-                      isSelected ? 'scale-125 z-30' : 'hover:scale-110'
-                    }`}
-                  >
-                    <div className={`p-2 rounded-full shadow-lg flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/40 ring-offset-2 ring-offset-slate-900'
-                        : 'bg-emerald-500 text-white hover:bg-emerald-400'
-                    }`}>
-                      <MapPin className="w-4 h-4" />
-                    </div>
-
-                    {/* Popover label on hover or selected */}
-                    <div className={`absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold shadow-md transition-all pointer-events-none ${
-                      isSelected
-                        ? 'bg-amber-400 text-slate-950 opacity-100'
-                        : 'bg-black/80 text-white opacity-0 group-hover:opacity-100'
-                    }`}>
-                      {r.name}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Coastline reference (Golfo de Chiriqui / Pacific Ocean) */}
-            <div className="w-full text-right text-[11px] text-teal-300/60 font-semibold tracking-wider uppercase border-t border-teal-500/20 pt-2">
-              🌊 Costa Pacífica · Golfo de Chiriquí & Boca Chica
-            </div>
-
-          </div>
-
-          {/* Active Pin Details Bar */}
+          {/* Floating Active Route Telemetry Bar inside Map */}
           {activeRoute && (
-            <div className="relative z-10 bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                  Pin Seleccionado: {activeRoute.zone?.name}
-                </span>
-                <h4 className="text-base font-extrabold text-white">{activeRoute.name}</h4>
-                <p className="text-xs text-emerald-200/90">
-                  Coordenadas GPS: {activeRoute.start_lat.toFixed(6)}, {activeRoute.start_lng.toFixed(6)} · {activeRoute.distance_km} km
-                </p>
+            <div className="p-4 sm:p-5 bg-[#122B21] text-[#F6F4EF] border-t border-[#25493A] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <img
+                  src={activeRoute.cover_image}
+                  alt={activeRoute.name}
+                  className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-white/15 shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-mono-tech uppercase tracking-wider text-[#E9A178] font-semibold">
+                      {activeRoute.zone?.name} · {activeRoute.category?.name}
+                    </span>
+                    <span className="font-mono-tech text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-[#D4E2DA]">
+                      {activeRoute.start_lat.toFixed(5)}°N, {Math.abs(activeRoute.start_lng).toFixed(5)}°W
+                    </span>
+                  </div>
+                  <h3 className="font-editorial text-lg sm:text-xl font-semibold text-white truncate mt-0.5">
+                    {activeRoute.name}
+                  </h3>
+                  <div className="flex items-center gap-3 text-xs text-[#B7CEC2] font-mono-tech mt-0.5">
+                    <span>{activeRoute.distance_km} km</span>
+                    <span>·</span>
+                    <span>+{activeRoute.elevation_gain_m} m</span>
+                    <span>·</span>
+                    <span className="capitalize">{activeRoute.difficulty}</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${activeRoute.start_lat},${activeRoute.start_lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-2 rounded-xl text-xs font-bold bg-white/20 hover:bg-white/30 text-white flex items-center gap-1 transition-all"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors"
                 >
-                  <span>Google Maps</span>
+                  <span>Cómo llegar</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
 
                 <button
+                  type="button"
                   onClick={() => onSelectRoute(activeRoute)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center gap-1 transition-all shadow-md"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#D96B43] hover:bg-[#C25A34] text-white transition-colors shadow-sm cursor-pointer"
                 >
-                  <span>Ver Ficha</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <span>Abrir Ficha</span>
+                  <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
           )}
-
         </div>
 
-        {/* Route List sidebar for the map (Col 3) */}
-        <div className="space-y-3 max-h-[580px] overflow-y-auto pr-1">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
-            Senderos en esta vista ({filteredRoutes.length})
+        {/* Trailhead Directory Sidebar (4 cols on lg) */}
+        <div className="lg:col-span-4 space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
+          <div className="flex items-center justify-between px-1 pb-1 border-b border-[#E2DDD2]">
+            <span className="font-mono-tech text-xs uppercase tracking-wider text-[#545E57] font-semibold">
+              Puntos de Partida ({filteredRoutes.length})
+            </span>
+            <span className="text-[11px] text-[#6E7871]">Clic para centrar pin</span>
           </div>
 
           {filteredRoutes.map((route) => {
@@ -187,49 +346,82 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             return (
               <div
                 key={route.id}
-                onClick={() => setActiveRoute(route)}
-                className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 ${
+                onClick={() => handleSelectRouteFromList(route)}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center gap-3.5 ${
                   isSelected
-                    ? 'bg-emerald-50 border-emerald-500 shadow-md ring-1 ring-emerald-500'
-                    : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-slate-50/80 shadow-2xs'
+                    ? 'bg-[#122B21] text-white border-[#122B21] shadow-md'
+                    : 'bg-white text-[#161C18] border-[#E2DDD2] hover:border-[#122B21]/40'
                 }`}
               >
                 <img
                   src={route.cover_image}
                   alt={route.name}
-                  className="w-14 h-14 rounded-xl object-cover shrink-0"
+                  className="w-14 h-14 rounded-lg object-cover shrink-0 border border-black/10"
                 />
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-                    <Navigation className="w-3 h-3" />
-                    <span>{route.zone?.name}</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-[11px] font-semibold flex items-center gap-1 ${
+                        isSelected ? 'text-[#E9A178]' : 'text-[#2D6A4F]'
+                      }`}
+                    >
+                      <Navigation className="w-2.5 h-2.5" />
+                      {route.zone?.name}
+                    </span>
+                    <span
+                      className={`font-mono-tech text-[10px] ${
+                        isSelected ? 'text-[#B7CEC2]' : 'text-[#6E7871]'
+                      }`}
+                    >
+                      {route.start_lat.toFixed(3)}°N
+                    </span>
                   </div>
-                  <h4 className="font-bold text-sm text-slate-900 truncate">{route.name}</h4>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
+
+                  <h4
+                    className={`font-editorial text-base font-semibold truncate mt-0.5 ${
+                      isSelected ? 'text-white' : 'text-[#122B21]'
+                    }`}
+                  >
+                    {route.name}
+                  </h4>
+
+                  <div
+                    className={`flex items-center gap-3 text-xs font-mono-tech mt-1 ${
+                      isSelected ? 'text-[#D4E2DA]' : 'text-[#545E57]'
+                    }`}
+                  >
                     <span>{route.distance_km} km</span>
-                    <span>·</span>
-                    <span className="capitalize">{route.difficulty}</span>
+                    <span className="flex items-center gap-0.5">
+                      <TrendingUp className="w-3 h-3" />+{route.elevation_gain_m}m
+                    </span>
+                    <span className="flex items-center gap-0.5">
+                      <Clock className="w-3 h-3" />
+                      {Math.floor(route.duration_minutes / 60)}h
+                    </span>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelectRoute(route);
                   }}
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-600 transition-all"
-                  title="Abrir detalles"
+                  className={`p-2 rounded-lg transition-colors shrink-0 cursor-pointer ${
+                    isSelected
+                      ? 'bg-white/15 hover:bg-[#D96B43] text-white'
+                      : 'bg-[#F6F4EF] hover:bg-[#122B21] hover:text-white text-[#122B21]'
+                  }`}
+                  title="Ver ficha completa"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <MapPin className="w-4 h-4" />
                 </button>
               </div>
             );
           })}
         </div>
-
       </div>
-
     </div>
   );
 };

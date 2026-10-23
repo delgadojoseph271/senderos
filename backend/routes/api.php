@@ -20,11 +20,14 @@ Route::prefix('v1')->group(function () {
         Route::get('me', [AuthController::class, 'me'])->middleware('auth:sanctum');
     });
 
-    // Fase 1 — Catálogo público
+    // Fase 1 — Catálogo público y gestión
     Route::get('zones', [ZoneController::class, 'index']);
     Route::get('zones/{slug}/weather', [WeatherController::class, 'show']);
     Route::get('categories', [CategoryController::class, 'index']);
     Route::get('routes', [RouteController::class, 'index']);
+    Route::post('routes', [RouteController::class, 'store']);
+    Route::put('routes/{id}', [RouteController::class, 'update'])->whereNumber('id');
+    Route::delete('routes/{id}', [RouteController::class, 'destroy'])->whereNumber('id');
     Route::get('routes/{slug}', [RouteController::class, 'show']);
     Route::get('routes/{slug}/guides', [RouteController::class, 'guides']);
     Route::get('guides', [GuideController::class, 'index']);
