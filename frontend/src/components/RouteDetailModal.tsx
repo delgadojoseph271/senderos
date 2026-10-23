@@ -79,7 +79,7 @@ export const RouteDetailModal: React.FC<RouteDetailModalProps> = ({
     };
   }, [route]);
 
-  // Initialize Mini Trailhead Map
+  // Initialize Mini Trailhead Map (100% Free of API Keys)
   useEffect(() => {
     if (!route || !miniMapRef.current) return;
 
@@ -95,15 +95,25 @@ export const RouteDetailModal: React.FC<RouteDetailModalProps> = ({
       attributionControl: false,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 17,
-    }).addTo(map);
+    const tileLayer = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      {
+        maxZoom: 18,
+      }
+    ).addTo(map);
+
+    let fallbackUsed = false;
+    tileLayer.on('tileerror', () => {
+      if (!fallbackUsed) {
+        fallbackUsed = true;
+        tileLayer.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+      }
+    });
 
     const pinIcon = L.divIcon({
       className: 'trailhead-pin',
       html: `
         <div style="
-          transform: translate(-50%, -50%);
           width: 28px;
           height: 28px;
           border-radius: 9999px;
@@ -117,17 +127,24 @@ export const RouteDetailModal: React.FC<RouteDetailModalProps> = ({
           <div style="width: 8px; height: 8px; border-radius: 9999px; background: #FFFFFF;"></div>
         </div>
       `,
-      iconSize: [0, 0],
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
     });
 
     L.marker([route.start_lat, route.start_lng], { icon: pinIcon }).addTo(map);
     miniMapInstance.current = map;
+
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(miniMapRef.current);
 
     setTimeout(() => {
       map.invalidateSize();
     }, 150);
 
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       miniMapInstance.current = null;
     };
@@ -467,12 +484,21 @@ export const RouteDetailModal: React.FC<RouteDetailModalProps> = ({
 
               <div className="pt-1 flex flex-col gap-2">
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${route.start_lat},${route.start_lng}`}
+                  href={`https://www.google.com/maps?q=${route.start_lat},${route.start_lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 px-4 rounded-xl bg-[#122B21] hover:bg-[#1D4032] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <span>Abrir Punto de Inicio en Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${route.start_lat}&mlon=${route.start_lng}#map=15/${route.start_lat}/${route.start_lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2 px-4 rounded-xl bg-[#F6F4EF] hover:bg-[#EAE6DC] text-[#122B21] border border-[#D5CFC2] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span>Ver en OpenStreetMap</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>

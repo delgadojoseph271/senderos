@@ -1,8 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -32,6 +33,8 @@ class _RouteDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final trailheadLatLng = LatLng(route.startLat, route.startLng);
+
     return Scaffold(
       body: CustomScrollView(slivers: [
         // Galería en SliverAppBar
@@ -67,7 +70,7 @@ class _RouteDetailView extends StatelessWidget {
 
               // Métricas
               Wrap(spacing: 8, runSpacing: 8, children: [
-                _MetricChip(icon: Icons.schedule,    label: '${route.durationMinutes ~/ 60}h ${route.durationMinutes % 60}min'),
+                _MetricChip(icon: Icons.schedule, label: '${route.durationMinutes ~/ 60}h ${route.durationMinutes % 60}min'),
                 if (route.distanceKm != null)
                   _MetricChip(icon: Icons.straighten, label: '${route.distanceKm!.toStringAsFixed(1)} km'),
                 if (route.elevationGainM != null)
@@ -100,29 +103,74 @@ class _RouteDetailView extends StatelessWidget {
                 const SizedBox(height: 20),
               ],
 
-              // Mapa Mapbox
-              const Text('Punto de inicio', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
+              // Mapa OpenStreetMap / CARTO (Libre de API Keys)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Punto de inicio (Trailhead)',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                  TextButton.icon(
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://www.google.com/maps?q=${route.startLat},${route.startLng}'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.open_in_new, size: 15),
+                    label: const Text('Abrir GPS', style: TextStyle(fontSize: 13)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
-                  height: 200,
-                  child: MapWidget(
+                  height: 210,
+                  child: FlutterMap(
                     key: ValueKey('map_${route.slug}'),
-                    styleUri: AppConstants.mapboxStyleOutdoors,
-                    cameraOptions: CameraOptions(
-                      center: Point(coordinates: Position(route.startLng, route.startLat)),
-                      zoom: AppConstants.defaultMapZoom,
+                    options: MapOptions(
+                      initialCenter: trailheadLatLng,
+                      initialZoom: AppConstants.defaultMapZoom,
                     ),
-                    onMapCreated: (controller) async {
-                      await controller.annotations.createPointAnnotationManager().then((mgr) {
-                        mgr.create(PointAnnotationOptions(
-                          geometry: Point(coordinates: Position(route.startLng, route.startLat)),
-                        ));
-                      });
-                    },
+                    children: [
+                      TileLayer(
+                        urlTemplate: AppConstants.tileLayerUrl,
+                        userAgentPackageName: 'pa.chiriqui.explora',
+                      ),
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: trailheadLatLng,
+                            width: 48,
+                            height: 48,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFC84B31),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 3),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 8,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.place,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Coordenadas WGS84: ${route.startLat.toStringAsFixed(5)}° N, ${route.startLng.abs().toStringAsFixed(5)}° W',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 20),
 
@@ -214,7 +262,7 @@ class _GuideCard extends StatelessWidget {
       title: Text(guide.name, style: const TextStyle(fontWeight: FontWeight.w500)),
       subtitle: Text(guide.languages, style: const TextStyle(fontSize: 12)),
       trailing: FilledButton.tonal(
-        onPressed: () => launchUrl(Uri.parse('https://wa.me/${guide.phoneWhatsapp.replaceAll('+', '')}')),
+        onPressed: () => launchUrl(Uri.parse('https://wa.me/${guide.phoneWhatsapp.replaceAll(RegExp(r'[^0-9]'), '')}')),
         child: const Text('WhatsApp'),
       ),
     ),

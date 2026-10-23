@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import L from 'leaflet';
 import type { RouteItem, Zone } from '../types';
-import { MapPin, Navigation, ExternalLink, Layers, Compass, ArrowUpRight, TrendingUp, Clock } from 'lucide-react';
+import {
+  MapPin,
+  Navigation,
+  ExternalLink,
+  Layers,
+  Compass,
+  Globe,
+  ArrowUpRight,
+  TrendingUp,
+  Clock,
+  CheckCircle2,
+} from 'lucide-react';
 
 interface InteractiveMapProps {
   routes: RouteItem[];
@@ -9,13 +20,36 @@ interface InteractiveMapProps {
   onSelectRoute: (route: RouteItem) => void;
 }
 
+type MapLayerStyle = 'voyager' | 'topo' | 'satellite';
+
+const TILE_LAYERS: Record<
+  MapLayerStyle,
+  { url: string; attribution: string; maxZoom: number }
+> = {
+  voyager: {
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    maxZoom: 18,
+  },
+  topo: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri &mdash; National Geographic, USGS, DeLorme',
+    maxZoom: 18,
+  },
+  satellite: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+    maxZoom: 18,
+  },
+};
+
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   routes,
   zones,
   onSelectRoute,
 }) => {
   const [selectedZone, setSelectedZone] = useState<string>('all');
-  const [mapStyle, setMapStyle] = useState<'voyager' | 'topo'>('voyager');
+  const [mapStyle, setMapStyle] = useState<MapLayerStyle>('voyager');
   const [activeRouteId, setActiveRouteId] = useState<number>(routes[0]?.id || 1);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -37,7 +71,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     );
   }, [filteredRoutes, activeRouteId, routes]);
 
-  // Initialize Leaflet Map
+  // Initialize Leaflet Map (100% Free of API Keys)
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
@@ -49,15 +83,20 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    const tileUrl =
-      mapStyle === 'topo'
-        ? 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-    const tileLayer = L.tileLayer(tileUrl, {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      maxZoom: 17,
+    const cfg = TILE_LAYERS[mapStyle];
+    const tileLayer = L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      maxZoom: cfg.maxZoom,
     }).addTo(map);
+
+    // Automatic fallback to standard OpenStreetMap if any CDN tile fails
+    let fallbackTriggered = false;
+    tileLayer.on('tileerror', () => {
+      if (!fallbackTriggered) {
+        fallbackTriggered = true;
+        tileLayer.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+      }
+    });
 
     const markersGroup = L.layerGroup().addTo(map);
 
@@ -65,23 +104,31 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     tileLayerRef.current = tileLayer;
     markersLayerRef.current = markersGroup;
 
+    // Ensure Leaflet recalculates container dimensions properly
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(mapContainerRef.current);
+
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 100);
+
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       mapInstanceRef.current = null;
     };
   }, []);
 
-  // Switch tile style (Carto Voyager vs OpenTopoMap)
+  // Switch tile style (Carto Voyager / Esri Topo / Esri Satellite — all key-free)
   useEffect(() => {
     if (!mapInstanceRef.current || !tileLayerRef.current) return;
-    const url =
-      mapStyle === 'topo'
-        ? 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-    tileLayerRef.current.setUrl(url);
+    const cfg = TILE_LAYERS[mapStyle];
+    tileLayerRef.current.setUrl(cfg.url);
   }, [mapStyle]);
 
-  // Render Markers & Fly to active / filtered bounds
+  // Render Markers
   useEffect(() => {
     const map = mapInstanceRef.current;
     const markersGroup = markersLayerRef.current;
@@ -101,16 +148,18 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       const iconHtml = `
         <div style="
+          width: 76px;
+          height: 30px;
           position: relative;
           display: flex;
           align-items: center;
           justify-content: center;
-          transform: translate(-50%, -50%) ${isSelected ? 'scale(1.18)' : 'scale(1)'};
+          transform: ${isSelected ? 'scale(1.16)' : 'scale(1)'};
           transition: transform 0.25s ease;
         ">
           ${
             isSelected
-              ? `<span style="position:absolute; width:42px; height:42px; border-radius:9999px; background:${badgeColor}; opacity:0.28; animation: ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>`
+              ? `<span style="position:absolute; width:40px; height:40px; border-radius:9999px; background:${badgeColor}; opacity:0.28; animation: ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>`
               : ''
           }
           <div style="
@@ -118,11 +167,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             color: #FFFFFF;
             border: 2.5px solid #F6F4EF;
             border-radius: 9999px;
-            padding: 4px 9px;
+            padding: 3px 9px;
             font-family: 'JetBrains Mono', monospace;
             font-size: 11px;
             font-weight: 700;
-            box-shadow: 0 6px 16px rgba(18,43,33,0.32);
+            box-shadow: 0 6px 16px rgba(18,43,33,0.34);
             white-space: nowrap;
             display: flex;
             align-items: center;
@@ -139,7 +188,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const customIcon = L.divIcon({
         html: iconHtml,
         className: 'custom-chiriqui-marker',
-        iconSize: [0, 0],
+        iconSize: [76, 30],
+        iconAnchor: [38, 15],
       });
 
       const marker = L.marker([route.start_lat, route.start_lng], {
@@ -191,22 +241,28 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 text-left">
-      {/* Section Header & Zone Filter Pills */}
+      {/* Section Header & Map Layer Switcher */}
       <div className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <span className="font-mono-tech text-xs uppercase tracking-widest text-[#C84B31] font-semibold">
-            CARTOGRAFÍA INTERACTIVA · WGS84
-          </span>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#122B21] mt-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono-tech text-xs uppercase tracking-widest text-[#C84B31] font-semibold">
+              CARTOGRAFÍA INTERACTIVA · WGS84
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E6F2EC] text-[#1B4332] border border-[#B7D7C8] font-mono-tech text-[11px] font-semibold">
+              <CheckCircle2 className="w-3 h-3" />
+              OpenStreetMap / Esri (Sin API Key)
+            </span>
+          </div>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#122B21] mt-1">
             Ubicación de Cabeceras de Sendero (Trailheads)
           </h2>
           <p className="text-xs sm:text-sm text-[#545E57] mt-1">
-            Selecciona cualquier pin sobre el mapa de Chiriquí para inspeccionar coordenadas de inicio, altitud y enlace de navegación hacia el punto de partida.
+            Selecciona cualquier pin sobre el mapa de Chiriquí para inspeccionar coordenadas de inicio, altitud y navegación directa.
           </p>
         </div>
 
-        {/* Map Layer Toggle */}
-        <div className="flex items-center gap-2 self-start lg:self-auto bg-[#EAE6DC] p-1 rounded-xl border border-[#DCD6C8]">
+        {/* Map Layer Toggle: Cartográfico / Relieve Topo / Satélite */}
+        <div className="flex items-center gap-1.5 self-start lg:self-auto bg-[#EAE6DC] p-1 rounded-xl border border-[#DCD6C8]">
           <button
             type="button"
             onClick={() => setMapStyle('voyager')}
@@ -229,7 +285,19 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Curvas de Nivel (Topo)</span>
+            <span>Relieve Topo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapStyle('satellite')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              mapStyle === 'satellite'
+                ? 'bg-[#122B21] text-white shadow-2xs'
+                : 'text-[#4A554E] hover:text-[#122B21]'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Satélite</span>
           </button>
         </div>
       </div>
@@ -310,7 +378,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
               <div className="flex items-center gap-2.5 shrink-0">
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${activeRoute.start_lat},${activeRoute.start_lng}`}
+                  href={`https://www.google.com/maps?q=${activeRoute.start_lat},${activeRoute.start_lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors"

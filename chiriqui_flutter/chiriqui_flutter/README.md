@@ -1,6 +1,6 @@
 # Rutas de Chiriquí — Flutter App
 
-App móvil (iOS + Android) para rutas turísticas de la provincia de Chiriquí, Panamá.
+App móvil (iOS + Android + Web) para rutas turísticas de la provincia de Chiriquí, Panamá.
 
 ---
 
@@ -25,7 +25,7 @@ Antes de clonar o correr el proyecto, asegurate de tener instalado:
 
 ```bash
 git clone <repo-url>
-cd rutas_chiriqui
+cd chiriqui_flutter/chiriqui_flutter
 flutter pub get
 ```
 
@@ -35,35 +35,13 @@ flutter pub get
 cp .env.example .env
 ```
 
-Editá `.env` con tus valores reales:
+Editá `.env` con la URL del backend (no se requiere ningún API Key para los mapas):
 
 ```
-MAPBOX_PUBLIC_TOKEN=pk.tu_token_aqui
-API_BASE_URL=https://tu-api.com/api/v1
+API_BASE_URL=http://10.0.2.2/api/v1
 ```
 
-> ⚠️ Nunca commitear el archivo `.env`. Ya está en `.gitignore`.
-
-### 3. Configurar Mapbox en Android
-
-En `android/app/src/main/AndroidManifest.xml`, dentro de `<application>`:
-
-```xml
-<meta-data
-  android:name="MAPBOX_ACCESS_TOKEN"
-  android:value="pk.tu_token_aqui" />
-```
-
-### 4. Configurar Mapbox en iOS
-
-En `ios/Runner/Info.plist`:
-
-```xml
-<key>MBXAccessToken</key>
-<string>pk.tu_token_aqui</string>
-```
-
-### 5. Correr la app
+### 3. Correr la app
 
 ```bash
 # Ver dispositivos disponibles
@@ -92,7 +70,7 @@ lib/
 ├── core/
 │   ├── api/api_client.dart           # Cliente Dio con interceptor de auth
 │   ├── auth/auth_service.dart        # Login, register, logout, me
-│   ├── constants/app_constants.dart  # URLs, Mapbox token, constantes
+│   ├── constants/app_constants.dart  # URLs de API, tiles OpenStreetMap/CARTO, constantes
 │   ├── models/                       # RouteModel, BookingModel, BadgeModel, WeatherModel
 │   ├── router/app_router.dart        # go_router — todas las rutas
 │   ├── theme/app_theme.dart          # Colores, tema Material 3
@@ -100,7 +78,7 @@ lib/
 │
 └── features/
     ├── home/                         # Catálogo de rutas + filtros
-    ├── route_detail/                 # Ficha completa + mapa Mapbox
+    ├── route_detail/                 # Ficha completa + mapa OpenStreetMap (flutter_map)
     ├── search/                       # Búsqueda con debounce
     ├── booking/                      # Reservas: crear, listar, cancelar
     ├── favorites/                    # Favoritos locales (SharedPreferences)
@@ -121,7 +99,7 @@ lib/
 | HTTP | `dio` |
 | Auth storage | `flutter_secure_storage` |
 | Favoritos | `shared_preferences` |
-| Mapas | `mapbox_maps_flutter` |
+| Mapas (Sin API Key) | `flutter_map` + `latlong2` (OpenStreetMap / CARTO) |
 | Imágenes | `cached_network_image` |
 | Links externos | `url_launcher` |
 | Env vars | `flutter_dotenv` |
@@ -133,12 +111,3 @@ lib/
 La app consume la API Laravel en `API_BASE_URL`. Todos los endpoints están documentados en `FLUTTER_APP_SPEC.md`.
 
 El token de autenticación se obtiene en login y se guarda en `flutter_secure_storage`. El `ApiClient` lo inyecta automáticamente en cada request como `Authorization: Bearer <token>`.
-
----
-
-## Notas para el agente
-
-- El estilo de mapa Mapbox para rutas outdoor es `mapbox://styles/mapbox/outdoors-v12`
-- Los pagos son simulados (`fake_paid`). El backend siempre confirma la reserva.
-- Los favoritos son locales — no se sincronizan con el backend en esta fase.
-- Las pantallas que requieren auth redirigen a `/auth/login?redirect=<ruta_origen>` usando el mecanismo de redirect de `go_router`.
