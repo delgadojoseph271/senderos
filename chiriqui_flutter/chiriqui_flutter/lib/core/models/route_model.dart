@@ -1,3 +1,5 @@
+import '../constants/app_constants.dart';
+
 class RouteModel {
   final int id;
   final String name;
@@ -48,7 +50,7 @@ class RouteModel {
     elevationGainM: (j['elevation_gain_m'] as num?)?.toInt(),
     startLat: double.parse((j['start_lat'] ?? '0').toString()),
     startLng: double.parse((j['start_lng'] ?? '0').toString()),
-    coverImage: j['cover_image'],
+    coverImage: AppConstants.resolveImageUrl(j['cover_image']?.toString()),
     tips: (j['tips'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
     isActive: j['is_active'] ?? true,
     zone: ZoneRef.fromJson(j['zone'] ?? {}),
@@ -85,8 +87,11 @@ class RouteImage {
   final String? caption;
   final int order;
   const RouteImage({required this.url, this.caption, required this.order});
-  factory RouteImage.fromJson(Map<String, dynamic> j) =>
-      RouteImage(url: j['image_url'] ?? '', caption: j['caption'], order: (j['sort_order'] as num?)?.toInt() ?? 0);
+  factory RouteImage.fromJson(Map<String, dynamic> j) => RouteImage(
+    url: AppConstants.resolveImageUrl((j['url'] ?? j['image_url'])?.toString()) ?? '',
+    caption: j['caption'],
+    order: (j['order'] ?? j['sort_order'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class GuideRef {
@@ -105,8 +110,10 @@ class GuideRef {
   factory GuideRef.fromJson(Map<String, dynamic> j) => GuideRef(
     id: (j['id'] as num?)?.toInt() ?? 0,
     name: j['name'] ?? '',
-    phoneWhatsapp: j['whatsapp'] ?? '',
-    photo: j['photo'],
-    languages: (j['languages'] as String?) ?? 'Español',
+    phoneWhatsapp: (j['whatsapp'] ?? j['phone'] ?? '').toString(),
+    photo: AppConstants.resolveImageUrl(j['photo']?.toString()),
+    languages: j['languages'] is List
+        ? (j['languages'] as List).join(', ')
+        : (j['languages'] as String?) ?? 'Español',
   );
 }

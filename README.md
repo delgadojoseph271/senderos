@@ -11,10 +11,10 @@
 | Capa | Tecnología |
 |---|---|
 | API | Laravel 13 + PHP 8.3 (`backend/`) |
-| Frontend admin | React 19 + TypeScript + Vite + Tailwind 4 (`frontend/`) |
-| App móvil | Flutter (`chiriqui_flutter/`) |
+| Frontend web | React 19 + TypeScript + Vite + Tailwind 4 + Leaflet (`frontend/`) |
+| App móvil | Flutter + Riverpod + `flutter_map` (`chiriqui_flutter/`) |
 | Base de datos | PostgreSQL 18 |
-| Almacenamiento | S3 (imágenes) |
+| Almacenamiento | S3 / Public Assets (`/images/routes/`) |
 | Auth | Sanctum (token-based) |
 
 ---
@@ -22,13 +22,13 @@
 ## Arquitectura
 
 ```
-chiriqui_flutter/       ← App móvil (Flutter + Riverpod + Mapbox)
-frontend/               ← Panel admin (React + TS + Tailwind)
+chiriqui_flutter/       ← App móvil (Flutter + Riverpod + flutter_map OpenStreetMap)
+frontend/               ← Web App & Panel Admin (React + TS + Tailwind + Leaflet)
     └── HTTP ──┐
 backend/               ← API REST (Laravel + Sail)
     ├── PostgreSQL
     ├── Redis
-    └── S3
+    └── Imágenes
 ```
 
 ---
@@ -49,9 +49,9 @@ senderos/
 │   │   └── seeders/                ← Database seeders
 │   ├── routes/api.php              ← Endpoints (prefix: /api/v1)
 │   └── tests/
-├── frontend/             ← Panel admin React
+├── frontend/             ← Web App & Panel admin React
 │   └── src/
-├── chiriqui_flutter/     ← App Flutter (iOS + Android)
+├── chiriqui_flutter/     ← App Flutter (iOS + Android + Web)
 │   └── chiriqui_flutter/
 ├── AGENTS.md             ← Contexto para AI coding agents
 ├── FLUTTER_APP_SPEC.md   ← Spec detallada de la app móvil
@@ -144,27 +144,21 @@ docker compose exec laravel.test php artisan migrate --seed
 
 La API queda en `http://localhost`.
 
-### Frontend admin
+### Frontend Web & Admin
 
 ```bash
 cd frontend
-docker compose up -d
+npm install
+npm run dev -- --port 5174 --host
 ```
 
 El frontend queda en `http://localhost:5174`.
 
-### Full dev (backend + frontend + queue + logs)
-
-```bash
-cd backend
-docker compose exec laravel.test composer run dev
-```
-
-### App Flutter
+### App Flutter (Sin API Key de mapas)
 
 ```bash
 cd chiriqui_flutter/chiriqui_flutter
-cp .env.example .env   # Configurar MAPBOX_PUBLIC_TOKEN y API_URL
+cp .env.example .env
 flutter pub get
 flutter run
 ```

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Informe de Laboratorio: Calidad de Software - Pruebas</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+    @page {
+      size: A4 portrait;
+      margin: 18mm 16mm 20mm 16mm;
+      @bottom-right {
+        content: "Página " counter(page);
+        font-family: 'Inter', sans-serif;
+        font-size: 8.5pt;
+        color: #64748b;
+      }
+      @bottom-left {
+        content: "UTP · FISC · Calidad de Software · Proyecto Senderos";
+        font-family: 'Inter', sans-serif;
+        font-size: 8.5pt;
+        color: #64748b;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1e293b;
+      background-color: #ffffff;
+      line-height: 1.5;
+      font-size: 9.5pt;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Portada / Header institucional formal */
+    .institutional-header {
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+    }
+
+    .inst-title {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 0 0 2px 0;
+    }
+
+    .inst-sub {
+      font-size: 10pt;
+      font-weight: 600;
+      color: #334155;
+      margin: 0 0 2px 0;
+    }
+
+    .inst-dept {
+      font-size: 9pt;
+      color: #64748b;
+      margin: 0;
+    }
+
+    /* Tarjeta de Metadatos del Trabajo */
+    .report-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 5px solid #0284c7;
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+    }
+
+    .report-subject {
+      font-size: 8.5pt;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 700;
+      color: #0284c7;
+      margin-bottom: 4px;
+    }
+
+    .report-name {
+      font-size: 16pt;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 10px 0;
+      line-height: 1.25;
+    }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      margin-top: 6px;
+    }
+
+    .meta-table td {
+      padding: 3px 0;
+      vertical-align: top;
+      border: none;
+    }
+
+    .meta-table td.label {
+      width: 110px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .meta-table td.val {
+      color: #0f172a;
+      font-weight: 500;
+    }
+
+    /* Secciones */
+    h2 {
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin-top: 22px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    h3 {
+      font-size: 10pt;
+      font-weight: 600;
+      color: #1e293b;
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+
+    p {
+      margin: 0 0 8px 0;
+      text-align: justify;
+    }
+
+    /* Código en línea */
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8.5pt;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    /* Tablas técnicas */
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px 0;
+      font-size: 8.5pt;
+    }
+
+    table.data-table th {
+      background: #f1f5f9;
+      color: #0f172a;
+      text-align: left;
+      padding: 6px 10px;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+    }
+
+    table.data-table td {
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
+
+    table.data-table tr:nth-child(even) {
+      background: #f8fafc;
+    }
+
+    /* Contenedor de Capturas */
+    .screenshot-box {
+      margin: 10px 0 16px 0;
+      background: #0f172a;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      page-break-inside: avoid;
+    }
+
+    .screenshot-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .screenshot-caption {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-top: none;
+      padding: 5px 10px;
+      font-size: 8pt;
+      color: #475569;
+      font-weight: 500;
+      margin-bottom: 12px;
+      border-radius: 0 0 6px 6px;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+
+    /* Cuadros de explicación técnica */
+    .note-box {
+      background: #f0fdf4;
+      border-left: 4px solid #16a34a;
+      padding: 8px 12px;
+      font-size: 8.5pt;
+      color: #166534;
+      margin: 8px 0 12px 0;
+      border-radius: 0 4px 4px 0;
+    }
+
+    ul {
+      margin: 0 0 10px 0;
+      padding-left: 20px;
+      font-size: 9pt;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Encabezado Institucional -->
+  <div class="institutional-header">
+    <div class="inst-title">Universidad Tecnológica de Panamá</div>
+    <div class="inst-sub">Facultad de Ingeniería de Sistemas Computacionales</div>
+    <div class="inst-dept">Departamento de Ingeniería de Software · Licenciatura en Desarrollo de Software</div>
+  </div>
+
+  <!-- Ficha Informativa de Entrega -->
+  <div class="report-card">
+    <div class="report-subject">Guía de Laboratorio · Pruebas de Software</div>
+    <div class="report-name">Implementación y Evidencia de Pruebas Unitarias, Caja Blanca y Caja Negra</div>
+    <table class="meta-table">
+      <tr>
+        <td class="label">Proyecto:</td>
+        <td class="val"><strong>Senderos (Chiriquí Explora)</strong></td>
+        <td class="label">Asignatura:</td>
+        <td class="val">Calidad y Pruebas de Software</td>
+      </tr>
+      <tr>
+        <td class="label">Integrantes:</td>
+        <td class="val"><strong>Elías Samudio</strong> &nbsp;|&nbsp; <strong>Julio Montenegro</strong> &nbsp;|&nbsp; <strong>Joseph Delgado</strong></td>
+        <td class="label">Entorno:</td>
+        <td class="val">Python 3.14 · pytest 9.2 · pytest-cov</td>
+      </tr>
+      <tr>
+        <td class="label">Fecha:</td>
+        <td class="val">Noviembre 2026</td>
+        <td class="label">Resultado:</td>
+        <td class="val"><strong>100% Cobertura (25 tests passed)</strong></td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Introducción -->
+  <h2>1. Introducción y Código Base Evaluado</h2>
+  <p>
+    En el marco del desarrollo de la plataforma <strong>Senderos</strong>, se aplicó la metodología formal de aseguramiento de calidad según la guía de laboratorio departamental. Las pruebas se realizaron sobre el módulo <code>codigo.py</code>, el cual contiene tres funciones críticas con lógica condicional, rangos de negocio y excepciones:
+  </p>
+  <ul>
+    <li><code>es_par(n)</code>: Validador booleano de números pares.</li>
+    <li><code>calcular_descuento(monto, es_cliente_vip)</code>: Cálculo de tarifas con descuentos escalonados (0%, 10%, 20%), recargo adicional VIP (5%) y control de valores negativos con <code>ValueError</code>.</li>
+    <li><code>clasificar_triangulo(a, b, c)</code>: Algoritmo de clasificación geométrica (equilátero, isósceles, escaleno y no triángulo según la desigualdad triangular y lados positivos).</li>
+  </ul>
+
+  <!-- Sección 2: Pruebas Unitarias -->
+  <h2>2. Prueba Unitaria (Patrón AAA)</h2>
+  <p>
+    Se verificó de forma aislada la unidad más elemental de código aplicando el patrón <strong>AAA (Arrange, Act, Assert)</strong>. Se implementaron pruebas tanto bajo el framework <code>pytest</code> como con la librería estándar <code>unittest</code>.
+  </p>
+  <p>
+    <strong>Casos evaluados:</strong> Paridad positiva (<code>4</code>), descuento VIP sobre compra de <code>$200</code> (esperado <code>$171.00</code>), y captura controlada de excepción ante monto negativo (<code>-10</code>).
+  </p>
+
+  <div class="screenshot-box">
+    <img src="file:///c:/Dev/Senderos/pruebas_laboratorio/capturas/captura1_unitarias_pytest.png" alt="Pruebas Unitarias Pytest">
+  </div>
+  <div class="screenshot-caption">
+    <strong>Figura 1:</strong> Ejecución de pruebas unitarias con <code>pytest test_unitarias.py -v</code>. Los 3 casos pasan de forma exitosa (100%).
+  </div>
+
+  <div class="screenshot-box">
+    <img src="file:///c:/Dev/Senderos/pruebas_laboratorio/capturas/captura1_unitarias_unittest.png" alt="Pruebas Unitarias Unittest">
+  </div>
+  <div class="screenshot-caption">
+    <strong>Figura 2:</strong> Ejecución alternativa con <code>python -m unittest test_unitarias -v</code> confirmando compatibilidad con la suite estándar.
+  </div>
+
+  <!-- Salto de página para mantener orden limpio -->
+  <div class="page-break"></div>
+
+  <!-- Sección 3: Pruebas de Caja Blanca -->
+  <h2>3. Prueba de Caja Blanca (Cobertura de Ramas y Decisiones)</h2>
+  <p>
+    En esta fase se analizó el flujo de control interno de la función <code>clasificar_triangulo()</code>. La función presenta cinco bifurcaciones posibles, por lo que se diseñó un caso de prueba específico para activar cada una de las ramas lógicas:
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width: 15%;">Rama</th>
+        <th style="width: 45%;">Condición Evaluada</th>
+        <th style="width: 20%;">Entrada (a, b, c)</th>
+        <th style="width: 20%;">Salida Esperada</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Rama 1</strong></td>
+        <td>Lado inválido (menor o igual a cero)</td>
+        <td><code>(0, 4, 5)</code></td>
+        <td>"no es triangulo"</td>
+      </tr>
+      <tr>
+        <td><strong>Rama 2</strong></td>
+        <td>Incumple desigualdad triangular</td>
+        <td><code>(1, 2, 10)</code></td>
+        <td>"no es triangulo"</td>
+      </tr>
+      <tr>
+        <td><strong>Rama 3</strong></td>
+        <td>Tres lados iguales</td>
+        <td><code>(5, 5, 5)</code></td>
+        <td>"equilatero"</td>
+      </tr>
+      <tr>
+        <td><strong>Rama 4</strong></td>
+        <td>Dos lados iguales (isósceles)</td>
+        <td><code>(5, 5, 8)</code></td>
+        <td>"isosceles"</td>
+      </tr>
+      <tr>
+        <td><strong>Rama 5</strong></td>
+        <td>Tres lados desiguales (escaleno)</td>
+        <td><code>(4, 5, 6)</code></td>
+        <td>"escaleno"</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="screenshot-box">
+    <img src="file:///c:/Dev/Senderos/pruebas_laboratorio/capturas/captura2_caja_blanca_ramas.png" alt="Caja Blanca Ramas">
+  </div>
+  <div class="screenshot-caption">
+    <strong>Figura 3:</strong> Ejecución de las 5 ramas de decisión con <code>pytest test_caja_blanca.py -v</code> (5 passed).
+  </div>
+
+  <p>
+    Posteriormente se utilizó <code>pytest-cov</code> para inspeccionar el informe de cobertura por líneas:
+  </p>
+
+  <div class="screenshot-box">
+    <img src="file:///c:/Dev/Senderos/pruebas_laboratorio/capturas/captura2_caja_blanca_cobertura.png" alt="Caja Blanca Cobertura">
+  </div>
+  <div class="screenshot-caption">
+    <strong>Figura 4:</strong> Medición de cobertura con <code>pytest test_caja_blanca.py --cov=codigo --cov-report=term-missing</code>. Se observa cobertura total de las líneas 21 a 27 de la función de triángulos.
+  </div>
+
+  <!-- Salto de página para Caja Negra y Resumen Final -->
+  <div class="page-break"></div>
+
+  <!-- Sección 4: Pruebas de Caja Negra -->
+  <h2>4. Prueba de Caja Negra (Partición de Equivalencia y Valores Límite)</h2>
+  <p>
+    Sin considerar la estructura interna del código, se diseñaron casos a partir de la especificación de negocio de <code>calcular_descuento()</code> mediante dos técnicas formales de caja negra:
+  </p>
+  <ul>
+    <li><strong>Partición de Equivalencia:</strong> Se selecciona un valor representativo de cada clase válida: menor a 100 (<code>$50</code> → <code>$50.00</code>), rango intermedio 100-499 (<code>$300</code> → <code>$270.00</code>) y mayor o igual a 500 (<code>$800</code> → <code>$640.00</code>).</li>
+    <li><strong>Análisis de Valores Límite:</strong> Se prueban los puntos de frontera donde con mayor frecuencia ocurren errores de codificación (operadores <code>&lt;</code> vs <code>&le;</code>): <code>$99</code>, <code>$100</code>, <code>$499</code> y <code>$500</code>.</li>
+  </ul>
+
+  <div class="screenshot-box">
+    <img src="file:///c:/Dev/Senderos/pruebas_laboratorio/capturas/captura3_caja_negra.png" alt="Caja Negra Particiones y Límites">
+  </div>
+  <div class="screenshot-caption">
+    <strong>Figura 5:</strong> Ejecución de los 7 casos parametrizados de caja negra con <code>pytest test_caja_negra.py -v</code>.
+  </div>
+
+  <!-- Sección 5: Resultado Global y Conclusiones -->
+  <h2>5. Resultado Consolidado y Cobertura Total al 100%</h2>
+  <p>
+    Al integrar la totalidad de las suites de prueba desarrolladas por el equipo, se alcanzó el <strong>100% de cobertura de sentencias (statement coverage)</strong> sobre el archivo <code>codigo.py</code>, garantizando que ninguna rama, bifurcación o manejo de error quedó sin ser ejecutado y validado.
+  </p>
+
+  <div class="screenshot-box">
+    <img src="file:///c:/Dev/Senderos/pruebas_laboratorio/capturas/captura4_cobertura_total.png" alt="Cobertura Total 100%">
+  </div>
+  <div class="screenshot-caption">
+    <strong>Figura 6:</strong> Resumen global de la suite con <code>pytest --cov=codigo --cov-report=term-missing</code> evidenciando <strong>100% de cobertura (24/24 sentencias, 0 líneas sin ejecutar)</strong>.
+  </div>
+
+  <div class="note-box">
+    <strong>Conclusión del Equipo:</strong> La combinación de pruebas unitarias para verificación de componentes aislados, análisis de caja blanca para cobertura de caminos de control y análisis de valores límite en caja negra demostró ser un enfoque riguroso y efectivo para garantizar la robustez del software antes de su puesta en producción.
+  </div>
+
+</body>
+</html>

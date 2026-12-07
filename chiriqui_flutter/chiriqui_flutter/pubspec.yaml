@@ -26,8 +26,9 @@ dependencies:
   # Favoritos locales
   shared_preferences: ^2.2.0
 
-  # Mapas
-  mapbox_maps_flutter: ^2.1.0
+  # Mapas (OpenStreetMap / CartoDB — sin necesidad de API Key)
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
 
   # Imágenes con caché
   cached_network_image: ^3.3.0

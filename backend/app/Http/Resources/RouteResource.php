@@ -11,6 +11,8 @@ class RouteResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'zone_id' => $this->zone_id,
+            'category_id' => $this->category_id,
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
@@ -22,7 +24,7 @@ class RouteResource extends JsonResource
             'start_lng' => (float) $this->start_lng,
             'cover_image' => $this->cover_image,
             'tips' => $this->tips ?? [],
-            'is_active' => $this->is_active,
+            'is_active' => (bool) $this->is_active,
             'zone' => new ZoneResource($this->whenLoaded('zone')),
             'category' => new CategoryResource($this->whenLoaded('category')),
             'images' => RouteImageResource::collection($this->whenLoaded('images')),
